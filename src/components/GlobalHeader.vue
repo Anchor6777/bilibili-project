@@ -3,7 +3,7 @@ import { ref, useTemplateRef, watch } from "vue";
 import router from "../router";
 import { useLoginStore } from "../store/userLoginStore";
 import { useNotification } from "naive-ui";
-import { userLogin } from "../api/user";
+import { userLogin, userRegister } from "../api/user";
 import type { User } from "../model/TypeDefinition";
 import { useNavBarStore } from "../store/navBarStore";
 
@@ -55,10 +55,19 @@ const showModal = ref(false);
 let username = ref("");
 let password = ref("");
 
+// 注册表单的输入（与登录表单分开，避免两个tab的数据互相串）
+let registerUsername = ref("");
+let registerPassword = ref("");
+let registerConfirmPassword = ref("");
+// 注册请求是否进行中，用于禁用按钮、防止重复提交
+const registering = ref(false);
+// 当前选中的tab，注册成功后需要用代码切回登录页
+const activeTab = ref("signin");
+
 const userInfo = useLoginStore();
 const notification = useNotification();
 
-const handleSubmit = async () => {
+const handleLogin = async () => {
   try {
     const res = await userLogin(username.value, password.value);
     if (res.data.code !== 200) {
@@ -80,8 +89,8 @@ const handleSubmit = async () => {
       refreshToken: res.data.data.refreshToken,
       expires: Date.now() + 1000 * 60 * 60 * 24 * 7,
     };
-    localStorage.setItem("tokenInfo",JSON.stringify(tokenInfo));
-  
+    localStorage.setItem("tokenInfo", JSON.stringify(tokenInfo));
+
     notification["success"]({
       content: `登录成功`,
       meta: "登陆成功",
@@ -91,6 +100,82 @@ const handleSubmit = async () => {
     showModal.value = false;
   } catch (error) {
     console.log(error);
+  }
+};
+
+const handleRegister = async () => {
+  const un = registerUsername.value.trim();
+  const pw = registerPassword.value;
+  const cpw = registerConfirmPassword.value;
+
+  // 1.本地校验。只为体验，最终校验以后端为准
+  if (!un || !pw || !cpw) {
+    notification["warning"]({
+      content: `信息不完整`,
+      meta: "用户名和密码不能为空",
+      duration: 2500,
+      keepAliveOnHover: true,
+    });
+    return;
+  }
+  if (pw.length < 6) {
+    notification["warning"]({
+      content: `密码太短`,
+      meta: "密码长度不能少于6位",
+      duration: 2500,
+      keepAliveOnHover: true,
+    });
+    return;
+  }
+  if (pw !== cpw) {
+    notification["warning"]({
+      content: `两次密码不一致`,
+      meta: "请重新确认密码",
+      duration: 2500,
+      keepAliveOnHover: true,
+    });
+    return;
+  }
+
+  // 2.发起注册请求
+  registering.value = true;
+  try {
+    const res = await userRegister(un, pw, cpw);
+
+    // 后端失败时HTTP状态码同样是200，必须判断业务code
+    if (res.data.code !== 200) {
+      notification["error"]({
+        content: `注册失败`,
+        meta: res.data.description || res.data.message,
+        duration: 2500,
+        keepAliveOnHover: true,
+      });
+      return;
+    }
+
+    // 3.注册成功：清空表单、回填用户名、切回登录页
+    notification["success"]({
+      content: `注册成功`,
+      meta: "请使用新账号登录",
+      duration: 2500,
+      keepAliveOnHover: true,
+    });
+    registerUsername.value = "";
+    registerPassword.value = "";
+    registerConfirmPassword.value = "";
+    username.value = un;
+    activeTab.value = "signin";
+  } catch (error) {
+    // 只有网络层错误（超时、跨域、后端未启动）会走到这里
+    notification["error"]({
+      content: `注册失败`,
+      meta: "网络异常，请稍后重试",
+      duration: 2500,
+      keepAliveOnHover: true,
+    });
+    console.log(error);
+  } finally {
+    registering.value = false;
   }
 };
 
@@ -213,8 +298,8 @@ const gotoUserSpace = () => {
   <n-modal v-model:show="showModal" style="max-width: 30vw">
     <n-card>
       <n-tabs
+        v-model:value="activeTab"
         class="card-tabs"
-        default-value="signin"
         size="large"
         animated
         pane-wrapper-style="margin: 0 50px"
@@ -229,34 +314,62 @@ const gotoUserSpace = () => {
               <n-input placeholder="请输入密码" v-model:value="password" />
             </n-form-item-row>
           </n-form>
-          <n-button type="primary" block secondary strong @click="handleSubmit">
+          <n-button type="primary" block secondary strong @click="handleLogin">
             登录
           </n-button>
         </n-tab-pane>
         <n-tab-pane name="signup" tab="注册">
           <n-form>
             <n-form-item-row label="用户名">
-              <n-input placeholder="请输入用户名" />
+              <n-input
+                v-model:value="registerUsername"
+                placeholder="请输入用户名"
+                maxlength="20"
+                clearable
+              />
             </n-form-item-row>
             <n-form-item-row label="密码">
-              <n-input placeholder="请输入密码" />
+              <n-input
+                v-model:value="registerPassword"
+                type="password"
+                show-password-on="click"
+                placeholder="请输入密码(至少6位)"
+                maxlength="32"
+              />
             </n-form-item-row>
             <n-form-item-row label="重复密码">
-              <n-input placeholder="再次输入密码" />
+              <n-input
+                v-model:value="registerConfirmPassword"
+                type="password"
+                show-password-on="click"
+                placeholder="再次输入密码"
+                maxlength="32"
+                @keyup.enter="handleRegister"
+              />
             </n-form-item-row>
           </n-form>
-          <n-button type="primary" block secondary strong> 注册 </n-button>
+          <n-button
+            type="primary"
+            block
+            secondary
+            strong
+            :loading="registering"
+            :disabled="registering"
+            @click="handleRegister"
+          >
+            注册
+          </n-button>
         </n-tab-pane>
       </n-tabs>
     </n-card>
   </n-modal>
 </template>
 <style scoped>
-.empty-avatar > span{
+.empty-avatar > span {
   font-size: 14px;
   color: #e8e6e3;
 }
-.empty-avatar{
+.empty-avatar {
   background-color: #00aeec;
   display: flex;
   justify-content: center;
