@@ -26,7 +26,7 @@ export function useComingSoon() {
     lastAt = now;
 
     notification.info({
-      content: `${featureName}功能开发中`,
+      content: `${featureName}功能正在开发中`,
       meta: "敬请期待 (゜-゜)つロ",
       duration: 2200,
       keepAliveOnHover: true,
