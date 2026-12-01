@@ -8,8 +8,18 @@ import { formatPlayCount, formatPlayTime } from "../constant";
 import dayjs from "dayjs";
 import { useLoginStore } from "../store/userLoginStore";
 import { useNotification } from "naive-ui";
+import { useComingSoon } from "../composables/useComingSoon";
 
 const notification = useNotification();
+const comingSoon = useComingSoon();
+
+// 右侧入口整块可点：直接读被点击元素的文字当功能名，避免把 6 个标签名再抄一遍
+const onTagsRightClick = (e: MouseEvent) => {
+  const text = (e.currentTarget as HTMLElement).innerText.trim();
+  if (text) {
+    comingSoon(text);
+  }
+};
 const userLoginStore = useLoginStore();
 
 // 检查refreshToken是否过期，过期则清空用户登录信息
@@ -289,7 +299,7 @@ const onAuthorInfoClick = (userID: number) => {
     </div>
     <div id="content">
       <div class="line-one">
-        <div class="dynamic btn-container">
+        <div class="dynamic btn-container" @click="comingSoon('动态')">
           <div class="header-btn">
             <svg
               width="22"
@@ -359,7 +369,7 @@ const onAuthorInfoClick = (userID: number) => {
           </div>
           <span>动态</span>
         </div>
-        <div class="hot btn-container">
+        <div class="hot btn-container" @click="comingSoon('热门')">
           <div class="header-btn">
             <svg
               width="22"
@@ -388,15 +398,17 @@ const onAuthorInfoClick = (userID: number) => {
             :y-gap="10"
           >
             <n-gi v-for="i in tagNames.length" :key="i">
-              <n-button>{{ tagNames[i - 1] }}</n-button>
+              <n-button @click="comingSoon('标签「' + tagNames[i - 1] + '」')">{{
+                tagNames[i - 1]
+              }}</n-button>
             </n-gi>
             <n-gi suffix class="suffix">
-              <n-button>更多</n-button>
+              <n-button @click="comingSoon('更多标签')">更多</n-button>
             </n-gi>
           </n-grid>
         </div>
         <div class="tags-right-container">
-          <div class="tags-right-item">
+          <div class="tags-right-item" @click="onTagsRightClick">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               xmlns:xlink="http://www.w3.org/1999/xlink"
@@ -476,7 +488,7 @@ const onAuthorInfoClick = (userID: number) => {
             </svg>
             <span>专栏</span>
           </div>
-          <div class="tags-right-item">
+          <div class="tags-right-item" @click="onTagsRightClick">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               xmlns:xlink="http://www.w3.org/1999/xlink"
@@ -534,7 +546,7 @@ const onAuthorInfoClick = (userID: number) => {
             </svg>
             <span>活动</span>
           </div>
-          <div class="tags-right-item">
+          <div class="tags-right-item" @click="onTagsRightClick">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               xmlns:xlink="http://www.w3.org/1999/xlink"
@@ -570,7 +582,7 @@ const onAuthorInfoClick = (userID: number) => {
             </svg>
             <span>社区中心</span>
           </div>
-          <div class="tags-right-item">
+          <div class="tags-right-item" @click="onTagsRightClick">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               xmlns:xlink="http://www.w3.org/1999/xlink"
@@ -628,7 +640,7 @@ const onAuthorInfoClick = (userID: number) => {
             </svg>
             <span>直播</span>
           </div>
-          <div class="tags-right-item">
+          <div class="tags-right-item" @click="onTagsRightClick">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               xmlns:xlink="http://www.w3.org/1999/xlink"
@@ -653,7 +665,7 @@ const onAuthorInfoClick = (userID: number) => {
             </svg>
             <span>课堂</span>
           </div>
-          <div class="tags-right-item">
+          <div class="tags-right-item" @click="onTagsRightClick">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               xmlns:xlink="http://www.w3.org/1999/xlink"
@@ -921,6 +933,7 @@ const onAuthorInfoClick = (userID: number) => {
   display: flex;
   flex-direction: column;
   align-items: center;
+  cursor: pointer;
 }
 .tags-right-item {
   display: flex;
@@ -940,6 +953,12 @@ const onAuthorInfoClick = (userID: number) => {
   height: 20px;
   fill: #61666d;
   transition: fill 0.3s;
+}
+.tags-right-item:hover > span {
+  color: #00aeec;
+}
+.tags-right-item:hover .side-icon {
+  fill: #00aeec;
 }
 .tags-right-container {
   width: auto;

@@ -6,6 +6,7 @@ import { useNotification } from "naive-ui";
 import { userLogin, userRegister } from "../api/user";
 import type { User } from "../model/TypeDefinition";
 import { useNavBarStore } from "../store/navBarStore";
+import { useComingSoon } from "../composables/useComingSoon";
 
 const props = defineProps(["isOnTop"]);
 const navBar = useTemplateRef<HTMLDivElement>("navBar");
@@ -66,6 +67,7 @@ const activeTab = ref("signin");
 
 const userInfo = useLoginStore();
 const notification = useNotification();
+const comingSoon = useComingSoon();
 
 const handleLogin = async () => {
   try {
@@ -179,15 +181,15 @@ const handleRegister = async () => {
   }
 };
 
-const gotoUserSpace = () => {
-  const route = router.resolve({
-    name: "userSpace",
-    params: {
-      userID: 3,
-    },
-  });
-  window.open(route.href, "_blank");
-};
+// const gotoUserSpace = () => {
+//   const route = router.resolve({
+//     name: "userSpace",
+//     params: {
+//       userID: 3,
+//     },
+//   });
+//   window.open(route.href, "_blank");
+// };
 </script>
 
 <template>
@@ -211,9 +213,9 @@ const gotoUserSpace = () => {
         </svg>
         <span>首页</span>
       </a>
-      <div class="nav-item">番剧</div>
-      <div class="nav-item">直播</div>
-      <div class="nav-item">游戏中心</div>
+      <div class="nav-item" @click="comingSoon('番剧')">番剧</div>
+      <div class="nav-item" @click="comingSoon('直播')">直播</div>
+      <div class="nav-item" @click="comingSoon('游戏中心')">游戏中心</div>
     </div>
     <div class="right-side">
       <img
@@ -245,7 +247,7 @@ const gotoUserSpace = () => {
         </svg>
         <div class="text">消息</div>
       </div>
-      <div class="nav-item-container">
+      <div class="nav-item-container" @click="comingSoon('动态')">
         <svg
           width="20"
           height="21"
