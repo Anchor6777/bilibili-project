@@ -211,7 +211,7 @@ const gotoUserSpace = () => {
         </svg>
         <span>首页</span>
       </a>
-      <div class="nav-item" @click="gotoUserSpace()">番剧</div>
+      <div class="nav-item">番剧</div>
       <div class="nav-item">直播</div>
       <div class="nav-item">游戏中心</div>
     </div>
@@ -245,7 +245,7 @@ const gotoUserSpace = () => {
         </svg>
         <div class="text">消息</div>
       </div>
-      <div class="nav-item-container" @click="onNavClick('/video')">
+      <div class="nav-item-container">
         <svg
           width="20"
           height="21"
