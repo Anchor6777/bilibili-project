@@ -14,6 +14,10 @@ export default defineConfig({
         rewrite: (p) => p.replace(/^\/api/, ""),
         ws: true,
       },
+      // 开发环境中，视频、封面都走后端静态资源映射，
+      // 后端需要把 /videos/**、/covers/** 映射到本地目录
+      "/videos": { target: "http://localhost:8080", changeOrigin: true },
+      "/covers": { target: "http://localhost:8080", changeOrigin: true },
     },
   },
   // css: {
