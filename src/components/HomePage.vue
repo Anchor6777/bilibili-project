@@ -417,13 +417,15 @@ const onAuthorInfoClick = (userID: number) => {
             :y-gap="10"
           >
             <n-gi v-for="i in tagNames.length" :key="i">
-              <n-button
+              <div
+                class="tag"
                 @click="comingSoon('标签「' + tagNames[i - 1] + '」')"
-                >{{ tagNames[i - 1] }}</n-button
               >
+                {{ tagNames[i - 1] }}
+              </div>
             </n-gi>
             <n-gi suffix class="suffix">
-              <n-button @click="comingSoon('更多标签')">更多</n-button>
+              <div class="tag" @click="comingSoon('更多标签')">更多</div>
             </n-gi>
           </n-grid>
         </div>
@@ -740,6 +742,7 @@ const onAuthorInfoClick = (userID: number) => {
             <div style="position: relative">
               <img
                 :src="item.video.cover_url"
+                referrerpolicy="no-referrer"
                 class="intro-video-cover"
                 @click="onVideoClick(item.video.id)"
               />
@@ -816,7 +819,7 @@ const onAuthorInfoClick = (userID: number) => {
           :x-gap="20"
           :y-gap="40"
         >
-          <n-gi v-for="i in 10" :key="i">
+          <n-gi v-for="i in 5" :key="i">
             <div class="skeleton-item">
               <n-skeleton height="180px" width="100%" class="skeleton" />
               <n-skeleton class="skeleton skeleton-text-1" />
@@ -1023,6 +1026,43 @@ const onAuthorInfoClick = (userID: number) => {
   padding-right: 36px;
   border-right: 1px solid #e3e5e7;
 }
+
+/* 标签块：不再用 n-button
+ * 原因：n-button 把 --n-color / --n-height 等主题变量以内联 style 注入根元素，
+ * 样式表里覆盖自定义属性优先级不够（内联 > 样式表），所以改成普通元素自绘
+ * 常态：#f6f7f8 底 + #18191c 字；悬停：#e3e5e7；按下：#d9dbdd
+ */
+.tag {
+  width: 100%;
+  height: 38px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  /* 薄边框：比底色 #f6f7f8 略深一点，只勾出轮廓 */
+  border: 1px solid #eceef1;
+  border-radius: 8px;
+  background-color: #f6f7f8;
+  color: #18191c;
+  font-size: 14px;
+  line-height: 1;
+
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.tag:hover {
+  background-color: #e3e5e7;
+  /* 悬停时边框与底色同色，避免深底上浮出一圈亮边 */
+  border-color: #e3e5e7;
+}
+
+.tag:active {
+  background-color: #d9dbdd;
+}
+
 /* 单一栅格：banner 跨 2 列 × 2 行，其余视频卡自动流式填充
    列数 5 ↔ 4 同时决定右栏（3 ↔ 2 列）和下方列表（5 ↔ 4 列） */
 .home-grid {

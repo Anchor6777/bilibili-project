@@ -606,7 +606,11 @@ getVideoList(2,15).then((res) => {
           v-for="(item, _) in recommend_videos"
           :key="item.video.id"
         >
-          <img :src="item.video.cover_url" class="recommend-video-cover" />
+          <img
+            :src="item.video.cover_url"
+            class="recommend-video-cover"
+            referrerpolicy="no-referrer"
+          />
           <div class="recommend-video-right">
             <div class="recommend-video-title">
               {{ item.video.title }}

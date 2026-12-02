@@ -229,6 +229,7 @@ const onVideoClick = (videoID: number) => {
                 <div style="position: relative">
                   <img
                     :src="item.cover_url"
+                    referrerpolicy="no-referrer"
                     class="intro-video-cover"
                     @click="onVideoClick(item.id)"
                   />

@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 本地爬取的视频数据与下载的 mp4，体积大且含第三方内容，不入库
+video-records/
+scripts/
