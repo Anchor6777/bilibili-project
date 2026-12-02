@@ -67,7 +67,7 @@ const videoPageData: Ref<PageResponse<NamedVideo> | null> = ref(null);
 const recommend_videos: Ref<NamedVideo[]> = ref([]);
 const noMore = ref(false);
 
-async function handleLoad(pageSize = 16) {
+async function handleLoad(pageSize = 15) {
   if (loading.value || noMore.value) return;
   loading.value = true;
   const res = await getVideoList(
@@ -89,7 +89,7 @@ async function handleLoad(pageSize = 16) {
   loading.value = false;
 }
 
-handleLoad();
+handleLoad(11);
 
 // 触底加载：页面滚动发生在 #app-container（App.vue 里的固定高度滚动区），
 // 用 n-infinite-scroll 会把内容包进一个 100% 高的内层滚动容器，导致 #content 撑不开，
@@ -99,7 +99,7 @@ const onScrollToBottom = () => {
   if (!scrollEl) return;
   const { scrollTop, clientHeight, scrollHeight } = scrollEl;
   if (scrollTop + clientHeight >= scrollHeight - 50) {
-    handleLoad();
+    handleLoad(15);
   }
 };
 onMounted(() => {
@@ -819,7 +819,7 @@ const onAuthorInfoClick = (userID: number) => {
           :x-gap="20"
           :y-gap="40"
         >
-          <n-gi v-for="i in 5" :key="i">
+          <n-gi v-for="i in 15" :key="i">
             <div class="skeleton-item">
               <n-skeleton height="180px" width="100%" class="skeleton" />
               <n-skeleton class="skeleton skeleton-text-1" />
