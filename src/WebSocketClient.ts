@@ -19,9 +19,14 @@ export class WebSocketClient {
   private reconnectInterval = 1000 * 2; // 2秒
   // 最大重连间隔
   private maxReconnectInterval = 1000 * 30;
+  // 重连退避的抖动系数，
+  // 假设重连间隔为2s，抖动系数0.5，抖动后的重连时间在[1s...2s]之间波动
+  private jitterRatio = 0.5;
 
   // 发送心跳的定时器id
   private heartbeatTimer: number | undefined = undefined;
+  // 重连定时器id
+  private reconnectTimer: number | undefined = undefined;
   // 心跳消息的发送间隔
   private heartbeatInterval = 1000 * 30;
 
@@ -49,21 +54,24 @@ export class WebSocketClient {
    * 2.创建ws实例
    * 3.给ws添加监听器
    */
-  public startWS() {
+  public openSocket() {
     // 已经启动，直接返回
     if (this.socket && this.socket.readyState === WebSocket.OPEN) {
       console.log("已存在open状态的ws实例, 请勿重复启动");
       return;
     }
-
-    if(!getToken()){
+    if (!getToken()) {
       console.log("token不存在, 请先登录");
+      return;
+    }
+    // 调用close手动关闭，不再重连
+    if (this.stopSelf) {
       return;
     }
 
     console.log("ws启动中...");
 
-    let urlWithToken = `${this.url}?token=${getToken()}`
+    let urlWithToken = `${this.url}?token=${getToken()}`;
     this.socket = new WebSocket(urlWithToken);
     this.socket.addEventListener("open", () => {
       this.dispatchEvent("open");
@@ -83,7 +91,6 @@ export class WebSocketClient {
     this.socket.addEventListener("error", () => {
       this.dispatchEvent("error");
       this.closeHeartBeat();
-      this.handleReconnect();
       console.log("ws出现错误!");
     });
 
@@ -100,9 +107,17 @@ export class WebSocketClient {
     }
   }
 
-  public close(){
-    this.socket?.close();
+  // 用户/业务主动关闭ws连接
+  public stopWS() {
     this.stopSelf = true;
+    this.socket?.close();
+    this.closeReconnect();
+  }
+
+  // 用户/业务主动开启ws连接
+  public startWS(){
+    this.stopSelf = false;
+    this.openSocket();
   }
 
   /**
@@ -125,15 +140,12 @@ export class WebSocketClient {
    * 开启定时器，定期发送心跳事件，实现保活
    */
   private startHeartBeat() {
-    if (this.heartbeatTimer) {
-      this.closeHeartBeat();
-    }
-
+    this.closeHeartBeat(); // 保证同一时间只有一个心跳定时器
     this.heartbeatTimer = setInterval(() => {
       if (this.socket) {
-        if(this.stopSelf){
-            clearInterval(this.heartbeatTimer);
-            return;
+        if (this.stopSelf) {
+          clearInterval(this.heartbeatTimer);
+          return;
         }
         this.socket.send(
           JSON.stringify({
@@ -161,6 +173,7 @@ export class WebSocketClient {
    */
   private handleReconnect() {
     if (this.stopSelf) return;
+    this.closeReconnect(); // 保证同一时间只有一个重连定时器
     if (this.reconnectTimes < this.maxReconnectTimes) {
       this.reconnectTimes++;
       // 重连间隔指数级增长，但是不超过最大间隔，防止用户等待时间过长
@@ -168,11 +181,25 @@ export class WebSocketClient {
         this.reconnectInterval * Math.pow(2, this.reconnectTimes - 1),
         this.maxReconnectInterval,
       );
-      setTimeout(() => {
-        this.startWS();
+      // 加抖动：只向下抖动，避免大量客户端在同一时刻重连（惊群）
+      // interval 落在 [interval * (1 - jitterRatio), interval]
+      interval = Math.round(interval * (1 - Math.random() * this.jitterRatio));
+      this.reconnectTimer = setTimeout(() => {
+        this.reconnectTimer = undefined;
+        this.openSocket();
       }, interval);
-      console.log("尝试重新连接...");
+      console.log(
+        `第 ${this.reconnectTimes} 次重连，抖动后退避 ${interval}ms 后重试`,
+      );
     }
+  }
+
+  /**
+   * 停止重连
+   */
+  private closeReconnect() {
+    clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = undefined;
   }
 
   // 添加事件回调

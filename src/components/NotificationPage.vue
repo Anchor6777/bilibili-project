@@ -159,7 +159,7 @@ const startNewWebSocket = () => {
         break;
     }
   });
-  socketClient.startWS();
+  socketClient.openSocket();
 };
 
 if (userInfo.isLogin()) {
@@ -192,7 +192,7 @@ const onSubmit = () => {
 
 // 清理副作用，包括定时器、ws连接等等
 onUnmounted(() => {
-  socketClient.close();
+  socketClient.stopWS();
 });
 </script>
 
