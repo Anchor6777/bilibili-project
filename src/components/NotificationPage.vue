@@ -159,7 +159,7 @@ const startNewWebSocket = () => {
         break;
     }
   });
-  socketClient.openSocket();
+  socketClient.startWS();
 };
 
 if (userInfo.isLogin()) {

@@ -1,8 +1,25 @@
 import { getToken } from "./constant";
 
+export type WsEvent = "connecting" | "open" | "close" | "error" | "message";
+
+export type WsState = Extract<WsEvent, "connecting" | "open" | "close">;
+
+export interface WsConnectingInfo {
+  phase: "initial" | "reconnect"; // 初始化 / 重连
+  attempt: number; // 当前重连次数，0 表示首次连接
+  maxAttempts: number; // 最大重连次数
+  delay: number; // 本次退避时长（毫秒）
+}
+
+export type CloseReason = "normal" | "manual" | "exhausted" | "unauthorized";
+
+export interface WsCloseInfo {
+  cause: CloseReason;
+}
+
 /**
  * WebSocket封装类，实现了如下功能：
- *   - 断线重连。采用指数退避重连策略，每次重连的间隔呈指数级增长（5秒、10秒、20秒...）
+ *   - 断线重连。采用指数退避重连策略，每次重连的间隔呈指数级增长（2秒、4秒、8秒...）
  *   - 心跳机制。保证ws连接存活。
  */
 export class WebSocketClient {
@@ -14,7 +31,7 @@ export class WebSocketClient {
   // 重连次数
   private reconnectTimes = 0;
   // 最大重连次数
-  private maxReconnectTimes = 5;
+  private maxReconnectTimes = 10;
   // 重连间隔
   private reconnectInterval = 1000 * 2; // 2秒
   // 最大重连间隔
@@ -31,17 +48,24 @@ export class WebSocketClient {
   private heartbeatInterval = 1000 * 30;
 
   // 保存事件回调
-  private listeners: Record<
-    "open" | "close" | "error" | "message",
-    Function[]
-  > = {
+  private listeners: Record<WsEvent, Function[]> = {
     open: [],
     close: [],
     error: [],
     message: [],
+    connecting: [],
   };
 
-  // ws是否停止
+  // ws状态
+  private state: WsState = "connecting";
+
+  private setState(s: WsState, payload?: WsConnectingInfo | WsCloseInfo) {
+    if (this.state === s && payload === undefined) return;
+    this.state = s;
+    this.dispatchEvent(s, payload);
+  }
+
+  // 手动停止标记位
   private stopSelf = false;
 
   constructor(url: string) {
@@ -54,7 +78,7 @@ export class WebSocketClient {
    * 2.创建ws实例
    * 3.给ws添加监听器
    */
-  public openSocket() {
+  private openSocket() {
     // 已经启动，直接返回
     if (this.socket && this.socket.readyState === WebSocket.OPEN) {
       console.log("已存在open状态的ws实例, 请勿重复启动");
@@ -62,6 +86,7 @@ export class WebSocketClient {
     }
     if (!getToken()) {
       console.log("token不存在, 请先登录");
+      this.setState("close", { cause: "unauthorized" });
       return;
     }
     // 调用close手动关闭，不再重连
@@ -69,32 +94,48 @@ export class WebSocketClient {
       return;
     }
 
+    // 首次连接时
+    if (this.reconnectTimes === 0) {
+      this.setState("connecting", {
+        phase: "initial",
+        attempt: 0,
+        maxAttempts: this.maxReconnectTimes,
+        delay: -1,
+      });
+    }
     console.log("ws启动中...");
 
     let urlWithToken = `${this.url}?token=${getToken()}`;
-    this.socket = new WebSocket(urlWithToken);
-    this.socket.addEventListener("open", () => {
-      this.dispatchEvent("open");
+    // 当前这一代连接。回调里用它和 this.socket 比对，
+    // 判断自己是否已被新连接取代，旧连接的事件必须丢弃
+    const sock = new WebSocket(urlWithToken);
+    this.socket = sock;
+
+    sock.addEventListener("open", () => {
+      if (this.socket !== sock) return;
       this.startHeartBeat();
       // 连接成功，重置重连次数
       this.reconnectTimes = 0;
+      this.setState("open");
       console.log("ws连接成功.");
     });
 
-    this.socket.addEventListener("close", () => {
-      this.dispatchEvent("close");
+    sock.addEventListener("close", () => {
+      if (this.socket !== sock) return;
       this.closeHeartBeat();
       this.handleReconnect();
       console.log("ws已关闭.");
     });
 
-    this.socket.addEventListener("error", () => {
+    sock.addEventListener("error", () => {
+      if (this.socket !== sock) return;
       this.dispatchEvent("error");
       this.closeHeartBeat();
       console.log("ws出现错误!");
     });
 
-    this.socket.addEventListener("message", (ev: MessageEvent<any>) => {
+    sock.addEventListener("message", (ev: MessageEvent<any>) => {
+      if (this.socket !== sock) return;
       this.dispatchEvent("message", ev);
     });
   }
@@ -112,11 +153,22 @@ export class WebSocketClient {
     this.stopSelf = true;
     this.socket?.close();
     this.closeReconnect();
+    this.closeHeartBeat();
+    this.setState("close", {
+      cause: "manual",
+    });
   }
 
   // 用户/业务主动开启ws连接
-  public startWS(){
+  public startWS() {
     this.stopSelf = false;
+    this.reconnectTimes = 0;
+    this.closeReconnect();
+    // 先摘掉字段再关闭旧连接：旧 socket 后续的 close 事件会因身份不匹配被丢弃，
+    // 不会在新连接建好之后再排一次重连（幽灵重连）
+    const old = this.socket;
+    this.socket = undefined;
+    old?.close();
     this.openSocket();
   }
 
@@ -124,16 +176,8 @@ export class WebSocketClient {
    * 触发ws事件回调
    * @param type 回调类型
    */
-  private dispatchEvent(
-    type: "open" | "close" | "error" | "message",
-    ev: MessageEvent<any> | undefined = undefined,
-  ) {
-    let listener = this.listeners[type];
-    if (listener.length > 0) {
-      listener.forEach((f) => {
-        ev === undefined ? f() : f.call(this, ev);
-      });
-    }
+  private dispatchEvent(type: WsEvent, payload: any = null) {
+    this.listeners[type].forEach((f) => f.call(this, payload));
   }
 
   /**
@@ -174,24 +218,36 @@ export class WebSocketClient {
   private handleReconnect() {
     if (this.stopSelf) return;
     this.closeReconnect(); // 保证同一时间只有一个重连定时器
-    if (this.reconnectTimes < this.maxReconnectTimes) {
-      this.reconnectTimes++;
-      // 重连间隔指数级增长，但是不超过最大间隔，防止用户等待时间过长
-      let interval = Math.min(
-        this.reconnectInterval * Math.pow(2, this.reconnectTimes - 1),
-        this.maxReconnectInterval,
-      );
-      // 加抖动：只向下抖动，避免大量客户端在同一时刻重连（惊群）
-      // interval 落在 [interval * (1 - jitterRatio), interval]
-      interval = Math.round(interval * (1 - Math.random() * this.jitterRatio));
-      this.reconnectTimer = setTimeout(() => {
-        this.reconnectTimer = undefined;
-        this.openSocket();
-      }, interval);
-      console.log(
-        `第 ${this.reconnectTimes} 次重连，抖动后退避 ${interval}ms 后重试`,
-      );
+    if (this.reconnectTimes >= this.maxReconnectTimes) {
+      this.setState("close", {
+        cause: "exhausted",
+      });
+      return;
     }
+
+    this.reconnectTimes++;
+    // 重连间隔指数级增长，但是不超过最大间隔，防止用户等待时间过长
+    let interval = Math.min(
+      this.reconnectInterval * Math.pow(2, this.reconnectTimes - 1),
+      this.maxReconnectInterval,
+    );
+    // 加抖动：只向下抖动，避免大量客户端在同一时刻重连（惊群）
+    // interval 落在 [interval * (1 - jitterRatio), interval]
+    interval = Math.round(interval * (1 - Math.random() * this.jitterRatio));
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = undefined;
+      this.openSocket();
+    }, interval);
+    // 更新ws状态
+    this.setState("connecting", {
+      phase: "reconnect",
+      attempt: this.reconnectTimes,
+      maxAttempts: this.maxReconnectTimes,
+      delay: interval,
+    });
+    console.log(
+      `第 ${this.reconnectTimes} 次重连，抖动后退避 ${interval}ms 后重试`,
+    );
   }
 
   /**
@@ -214,5 +270,8 @@ export class WebSocketClient {
   }
   public onmessage(callback: Function) {
     this.listeners["message"].push(callback);
+  }
+  public onconnecting(callback: Function) {
+    this.listeners["connecting"].push(callback);
   }
 }
