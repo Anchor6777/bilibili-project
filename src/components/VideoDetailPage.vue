@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // @ts-ignore
 import DPlayer from "dplayer";
+import { RecycleScroller } from "vue-virtual-scroller";
 import { computed, onMounted, ref, watch, type Ref } from "vue";
 import {
   getAllComments,
@@ -316,15 +317,33 @@ const onSendReply = async () => {
   replyInputValue.value = "";
 };
 
+const danmuSpread = ref(false);
 const onDanmuClick = () => {
-  let div = document.querySelector(".danmu-header") as HTMLElement;
-  div.classList.toggle("spread");
+  danmuSpread.value = !danmuSpread.value;
 };
 
-const danmuList = ref<any[]>([]);
+interface DanmuRow {
+  id: number;
+  time: number;
+  text: string;
+  publish: string;
+}
+
+// 行高必须与 CSS 中 .danmu-item 的 --danmu-row-height 保持一致
+const DANMU_ITEM_SIZE = 24;
+
+const danmuList = ref<DanmuRow[]>([]);
 getDanmu(videoID).then((res) => {
-  console.log(res.data.data);
-  danmuList.value = res.data.data;
+  const raw = res.data.data as unknown[][];
+  // DPlayer 弹幕格式：[时间, 类型, 颜色, 作者, 内容, 发送时间]
+  danmuList.value = Array.isArray(raw)
+    ? raw.map((item, index) => ({
+        id: index,
+        time: Number(item[0]) || 0,
+        text: String(item[4] ?? ""),
+        publish: String(item[5] ?? ""),
+      }))
+    : [];
 });
 
 const recommend_videos: Ref<NamedVideo[]> = ref([]);
@@ -554,7 +573,11 @@ getVideoList(2,15).then((res) => {
           </div>
         </div>
       </div>
-      <div class="danmu-header" @click="onDanmuClick()">
+      <div
+        class="danmu-header"
+        :class="{ spread: danmuSpread }"
+        @click="onDanmuClick()"
+      >
         <div>弹幕列表</div>
         <span class="danmu-more">
           <svg
@@ -592,13 +615,26 @@ getVideoList(2,15).then((res) => {
           <div class="danmu-info-content">弹幕内容</div>
           <div class="danmu-info-publish">发送时间</div>
         </div>
-        <div class="danmu-item" v-for="item in danmuList">
-          <div class="danmu-item-time">
-            {{ formatPlayTime(Math.floor(item[0])) }}
-          </div>
-          <div class="danmu-item-content">{{ item[4] }}</div>
-          <div class="danmu-item-publish">{{ item[5] }}</div>
-        </div>
+        <RecycleScroller
+          class="danmu-scroller"
+          :items="danmuList"
+          :item-size="DANMU_ITEM_SIZE"
+          key-field="id"
+          :buffer="120"
+        >
+          <template #default="{ item }">
+            <div class="danmu-item" :title="item.text">
+              <div class="danmu-item-time">
+                {{ formatPlayTime(Math.floor(item.time)) }}
+              </div>
+              <div class="danmu-item-content">{{ item.text }}</div>
+              <div class="danmu-item-publish">{{ item.publish }}</div>
+            </div>
+          </template>
+          <template #empty>
+            <div class="danmu-empty">暂无弹幕</div>
+          </template>
+        </RecycleScroller>
       </div>
       <div class="recommend-video-list">
         <div
@@ -759,19 +795,29 @@ getVideoList(2,15).then((res) => {
   border-radius: 6px;
 }
 .danmu-header.spread + .danmu-list {
-  max-height: 580px;
+  max-height: var(--danmu-list-height);
 }
 .danmu-list {
+  --danmu-row-height: 24px;
+  --danmu-list-height: 580px;
+
   max-height: 0px;
-  overflow-y: scroll;
+  /* 折叠动画只负责裁剪，滚动交给内部虚拟列表 */
+  overflow: hidden;
   transition: max-height 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
-.danmu-list::-webkit-scrollbar {
+/* 滚动区高度 = 总高 - 表头高，避免最后一行被外层裁掉 */
+.danmu-scroller {
+  height: calc(var(--danmu-list-height) - var(--danmu-row-height));
+}
+.danmu-scroller::-webkit-scrollbar {
   display: none;
 }
 .danmu-item {
   display: flex;
   align-items: center;
+  height: var(--danmu-row-height);
+  box-sizing: border-box;
   color: #61666d;
   font-size: 12px;
   padding: 4px 8px;
@@ -780,6 +826,7 @@ getVideoList(2,15).then((res) => {
 .danmu-item-time,
 .danmu-info-time {
   width: 48px;
+  flex: none;
 }
 
 .danmu-info-publish {
@@ -791,16 +838,37 @@ getVideoList(2,15).then((res) => {
   margin-left: 28px;
 }
 
+/* 正文单行省略，避免撑破与 item-size 对应的固定行高 */
+.danmu-item-content {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .danmu-item-publish,
 .danmu-info-publish {
   margin-left: auto;
+  white-space: nowrap;
+}
+.danmu-item-publish {
+  flex: none;
 }
 .danmu-info-header {
   display: flex;
   align-items: center;
+  height: var(--danmu-row-height);
+  box-sizing: border-box;
   color: #61666d;
   font-size: 12px;
   padding: 4px 8px;
+}
+.danmu-empty {
+  padding: 16px 8px;
+  color: #9499a0;
+  font-size: 12px;
+  text-align: center;
 }
 .danmu-more {
   line-height: 14px;

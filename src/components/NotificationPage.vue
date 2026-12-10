@@ -288,9 +288,6 @@ onUnmounted(() => {
   </div>
 </template>
 <style scoped>
-.msg-list-username {
-  /* font-size: 14px; */
-}
 .msg-list-container {
   flex: 1;
   overflow-y: auto;

@@ -30,6 +30,7 @@ import router from "./router/index.ts";
 import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
 import { createPinia } from "pinia";
 import { setupAuthRouterGuard } from "./router/guard.ts";
+import "vue-virtual-scroller/index.css";
 
 const naive = create({
   components: [
