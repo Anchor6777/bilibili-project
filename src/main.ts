@@ -23,6 +23,7 @@ import {
   NNotificationProvider,
   NSkeleton,
   NConfigProvider,
+  NSpin,
 } from "naive-ui";
 import { createApp } from "vue";
 import App from "./App.vue";
@@ -55,6 +56,7 @@ const naive = create({
     NNotificationProvider,
     NSkeleton,
     NConfigProvider,
+    NSpin
   ],
 });
 
