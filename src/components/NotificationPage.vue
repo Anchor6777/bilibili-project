@@ -199,6 +199,18 @@ const onReconnect = () => {
   socketClient?.startWS();
 };
 
+// 系统断网：提示用户并立刻切断连接，避免干等 TCP 超时才进入断开状态
+const onOffline = () => {
+  notification["error"]({
+    content: "网络已断开",
+    meta: "消息连接已中断，请检查网络后点击「立即重连」",
+    duration: 4000,
+    keepAliveOnHover: true,
+  });
+  socketClient?.stopWS();
+};
+window.addEventListener("offline", onOffline);
+
 // 右侧面板的主标题
 const wsPanelTitle = computed(() => {
   if (wsState.value === "connecting") {
@@ -262,6 +274,7 @@ const onSubmit = () => {
 
 // 清理副作用，包括定时器、ws连接等等
 onUnmounted(() => {
+  window.removeEventListener("offline", onOffline);
   socketClient?.stopWS();
 });
 </script>
