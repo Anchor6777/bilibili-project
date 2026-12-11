@@ -185,7 +185,7 @@ const startNewWebSocket = () => {
     closeInfo.value = info;
   });
 
-  socketClient.startWS();
+  socketClient.restart();
 };
 
 // 未登录也要启动：客户端会派发 close(unauthorized)，由右侧面板提示
@@ -196,7 +196,7 @@ startNewWebSocket();
 // 然后立刻发起握手，所以不用等退避延时，也不用等到次数耗尽。
 // 注意不要改回 new WebSocketClient，否则旧实例的定时器不会回收
 const onReconnect = () => {
-  socketClient?.startWS();
+  socketClient?.restart();
 };
 
 // 系统断网：提示用户并立刻切断连接，避免干等 TCP 超时才进入断开状态
@@ -207,7 +207,7 @@ const onOffline = () => {
     duration: 4000,
     keepAliveOnHover: true,
   });
-  socketClient?.stopWS();
+  socketClient?.stopAndRestart();
 };
 window.addEventListener("offline", onOffline);
 
@@ -275,7 +275,7 @@ const onSubmit = () => {
 // 清理副作用，包括定时器、ws连接等等
 onUnmounted(() => {
   window.removeEventListener("offline", onOffline);
-  socketClient?.stopWS();
+  socketClient?.stop();
 });
 </script>
 

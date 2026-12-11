@@ -148,19 +148,26 @@ export class WebSocketClient {
     }
   }
 
-  // 用户/业务主动关闭ws连接
-  public stopWS() {
+  // 用户/业务主动关闭ws连接，不自动重连
+  public stop() {
     this.stopSelf = true;
     this.socket?.close();
     this.closeReconnect();
-    this.closeHeartBeat();
     this.setState("close", {
       cause: "manual",
     });
   }
 
-  // 用户/业务主动开启ws连接
-  public startWS() {
+  // 用户/业务主动关闭ws连接，自动重连
+  public stopAndRestart() {
+    this.socket?.close();
+    this.setState("close", {
+      cause: "manual",
+    });
+  }
+
+  // 用户/业务主动重启ws连接，关闭旧连接，开启新连接
+  public restart() {
     this.stopSelf = false;
     this.reconnectTimes = 0;
     this.closeReconnect();
