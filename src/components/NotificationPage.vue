@@ -15,7 +15,12 @@ import { useLoginStore } from "../store/userLoginStore";
 import { useNotification } from "naive-ui";
 import { useNavBarStore } from "../store/navBarStore";
 import { useRoute, useRouter } from "vue-router";
-import { WebSocketClient } from "../WebSocketClient";
+import {
+  WebSocketClient,
+  type WsCloseInfo,
+  type WsConnectingInfo,
+  type WsState,
+} from "../WebSocketClient";
 
 const notification = useNotification();
 const userInfo = useLoginStore();
@@ -97,6 +102,11 @@ const proto = location.protocol === "https:" ? "wss:" : "ws:";
 let wsBaseUrl = `${proto}//${location.host}/api/new_chat`;
 let socketClient: WebSocketClient;
 
+// ws 连接状态，用来替换消息盒子的显示内容
+const wsState = ref<WsState>("connecting");
+const connInfo = ref<WsConnectingInfo | null>(null);
+const closeInfo = ref<WsCloseInfo | null>(null);
+
 const startNewWebSocket = () => {
   socketClient = new WebSocketClient(wsBaseUrl);
   socketClient.onmessage(async (ev: any) => {
@@ -159,12 +169,64 @@ const startNewWebSocket = () => {
         break;
     }
   });
+
+  // 状态订阅必须早于 startWS()：首个 connecting(initial) 是同步派发的
+  socketClient.onconnecting((info: WsConnectingInfo) => {
+    wsState.value = "connecting";
+    connInfo.value = info;
+  });
+  socketClient.onopen(() => {
+    wsState.value = "open";
+    connInfo.value = null;
+    closeInfo.value = null;
+  });
+  socketClient.onclose((info: WsCloseInfo) => {
+    wsState.value = "close";
+    closeInfo.value = info;
+  });
+
   socketClient.startWS();
 };
 
-if (userInfo.isLogin()) {
-  startNewWebSocket();
-}
+// 未登录也要启动：客户端会派发 close(unauthorized)，由右侧面板提示
+startNewWebSocket();
+
+// 手动重连：重置整个连接（计数归零、丢弃旧 socket），不要重新 new client
+const onReconnect = () => {
+  socketClient?.startWS();
+};
+
+// 右侧面板的主标题
+const wsPanelTitle = computed(() => {
+  if (wsState.value === "connecting") {
+    return connInfo.value?.phase === "reconnect"
+      ? "连接已断开"
+      : "正在连接服务器…";
+  }
+  switch (closeInfo.value?.cause) {
+    case "unauthorized":
+      return "登录已过期";
+    case "exhausted":
+      return "连接失败";
+    default:
+      return "连接已断开";
+  }
+});
+
+// 右侧面板的副文案（仅 close 状态使用）
+const wsPanelSub = computed(() => {
+  switch (closeInfo.value?.cause) {
+    case "unauthorized":
+      return "请重新登录后再使用消息功能";
+    case "exhausted":
+      return "请检查网络后重试";
+    default:
+      return "";
+  }
+});
+
+// 登录态失效时重连没有意义，不提供按钮
+const canRetry = computed(() => closeInfo.value?.cause !== "unauthorized");
 
 const inputContent = ref("");
 const onSubmit = () => {
@@ -192,7 +254,7 @@ const onSubmit = () => {
 
 // 清理副作用，包括定时器、ws连接等等
 onUnmounted(() => {
-  socketClient.stopWS();
+  socketClient?.stopWS();
 });
 </script>
 
@@ -238,7 +300,30 @@ onUnmounted(() => {
             </div>
           </div>
         </div>
-        <div v-if="currentRecord" class="chat-box">
+        <!-- 连接中 / 已断开：占住消息盒子的位置 -->
+        <div v-if="wsState !== 'open'" class="ws-panel">
+          <n-spin v-if="wsState === 'connecting'" :size="40" />
+          <p class="ws-panel-title">{{ wsPanelTitle }}</p>
+          <p
+            v-if="wsState === 'connecting' && connInfo?.phase === 'reconnect'"
+            class="ws-panel-sub"
+          >
+            正在第 {{ connInfo.attempt }} / {{ connInfo.maxAttempts }} 次重连
+          </p>
+          <p v-else-if="wsState === 'close' && wsPanelSub" class="ws-panel-sub">
+            {{ wsPanelSub }}
+          </p>
+          <n-button
+            v-if="wsState === 'close' && canRetry"
+            class="ws-panel-btn"
+            @click="onReconnect"
+          >
+            重新连接
+          </n-button>
+        </div>
+
+        <!-- 已连接：保持挂载，只切换可见性，避免重连时丢失滚动位置 -->
+        <div v-if="currentRecord" v-show="wsState === 'open'" class="chat-box">
           <div class="msg-list-container" ref="msgListRef">
             <span class="msg-list-username">{{
               currentRecord.user.username
@@ -279,7 +364,7 @@ onUnmounted(() => {
             <n-button @click="onSubmit" class="submit-btn">发送</n-button>
           </div>
         </div>
-        <div v-else class="go-chat">
+        <div v-else v-show="wsState === 'open'" class="go-chat">
           <img src="../assets/gochat.png" />
           <span>快找小伙伴聊天吧 ( ゜- ゜)つロ</span>
         </div>
@@ -358,6 +443,37 @@ onUnmounted(() => {
 
 .msg-card.reverse {
   justify-content: end;
+}
+.ws-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  /* 本地连得快时 spinner 只存在几十毫秒，延迟淡入避免闪一下 */
+  animation: ws-panel-in 0.2s ease 0.15s both;
+}
+.ws-panel-title {
+  margin: 0;
+  color: #18191c;
+  font-size: 15px;
+}
+.ws-panel-sub {
+  margin: 0;
+  color: #9499a0;
+  font-size: 13px;
+}
+.ws-panel-btn {
+  margin-top: 4px;
+}
+@keyframes ws-panel-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 .go-chat {
   flex-grow: 1;
