@@ -191,7 +191,10 @@ const startNewWebSocket = () => {
 // 未登录也要启动：客户端会派发 close(unauthorized)，由右侧面板提示
 startNewWebSocket();
 
-// 手动重连：重置整个连接（计数归零、丢弃旧 socket），不要重新 new client
+// 手动重连：自动重连等待期和彻底断开两种状态都走这里。
+// startWS() 会取消待触发的退避定时器、丢弃旧 socket、把重连计数归零，
+// 然后立刻发起握手，所以不用等退避延时，也不用等到次数耗尽。
+// 注意不要改回 new WebSocketClient，否则旧实例的定时器不会回收
 const onReconnect = () => {
   socketClient?.startWS();
 };
@@ -225,8 +228,13 @@ const wsPanelSub = computed(() => {
   }
 });
 
-// 登录态失效时重连没有意义，不提供按钮
-const canRetry = computed(() => closeInfo.value?.cause !== "unauthorized");
+// 是否展示手动重连按钮：自动重连等待期、彻底断开（登录失效除外）都可点
+const canReconnect = computed(() => {
+  if (wsState.value === "connecting") {
+    return connInfo.value?.phase === "reconnect";
+  }
+  return wsState.value === "close" && closeInfo.value?.cause !== "unauthorized";
+});
 
 const inputContent = ref("");
 const onSubmit = () => {
@@ -314,11 +322,11 @@ onUnmounted(() => {
             {{ wsPanelSub }}
           </p>
           <n-button
-            v-if="wsState === 'close' && canRetry"
+            v-if="canReconnect"
             class="ws-panel-btn"
             @click="onReconnect"
           >
-            重新连接
+            立即重连
           </n-button>
         </div>
 
