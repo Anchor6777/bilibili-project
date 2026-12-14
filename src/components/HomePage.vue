@@ -67,6 +67,9 @@ const videoPageData: Ref<PageResponse<NamedVideo> | null> = ref(null);
 const recommend_videos: Ref<NamedVideo[]> = ref([]);
 const noMore = ref(false);
 
+// 头图标志位，true则使用静态图片；false则用层叠视差图
+const heroFlag = ref(true);
+
 async function handleLoad(pageSize = 15) {
   if (loading.value || noMore.value) return;
   loading.value = true;
@@ -121,13 +124,19 @@ onMounted(() => {
   });
 });
 
+// 视差需要 32 个图层。静态头图模式下只有 1 张图（外加左下角 logo），
+// 这里不做判断的话，鼠标一移就会在 imgList[23] 上抛 TypeError
+const hasParallaxLayers = () => imgList.length >= 32;
+
 const onMouseEnter = (e: MouseEvent) => {
   initX = e.clientX;
+  if (!hasParallaxLayers()) return;
   imgList.forEach((img) => {
     img.style.transition = "";
   });
 };
 const onMouseMove = (e: MouseEvent) => {
+  if (!hasParallaxLayers()) return;
   moveX = e.clientX - initX;
   imgList[23].style.transform = `rotate(${moveX * 0.00007}deg) scale(${1 + moveX * 0.00003})`;
   imgList[26].style.transform = `rotate(${-moveX * 0.001}deg) scale(${1 + moveX * 0.00005})`;
@@ -140,6 +149,7 @@ const onMouseMove = (e: MouseEvent) => {
   imgList[13].style.transform = `translate(${moveX * 0.01}px,0px)`;
 };
 const onMouseLeave = () => {
+  if (!hasParallaxLayers()) return;
   imgList.forEach((img) => {
     img.style.transition = "all ease-in-out 0.3s";
   });
@@ -182,138 +192,153 @@ const onAuthorInfoClick = (userID: number) => {
       @mouseleave="onMouseLeave"
     >
       <div class="header-container-mask"></div>
-      <img
-        src="https://origin.picgo.net/2026/07/05/0b271407de79c5def.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/345b6e0fe3bcce70b4dda85984e6bd2e989ed383.png1c603d0c97e403e790.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/24d836a47b39a9646.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/333861a4461da8206.webp"
-        class="header-img"
-      />
+      <template v-if="heroFlag">
+        <img
+          src="https://origin.picgo.net/2026/12/14/1537436ff4618d35a13b0f78631f48423f0a5cf7.png3840w_360h_1c9e359d691eb971d9.avif"
+          class="header-img"
+        />
+      </template>
+      <template v-else>
+        <img
+          src="https://origin.picgo.net/2026/07/05/0b271407de79c5def.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/345b6e0fe3bcce70b4dda85984e6bd2e989ed383.png1c603d0c97e403e790.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/24d836a47b39a9646.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/333861a4461da8206.webp"
+          class="header-img"
+        />
 
-      <img
-        src="https://origin.picgo.net/2026/07/05/444a1fd091f196eff.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/57bb6fabc33c3e50d.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/6acb78ed7a611845e.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/77a6d511dbd030539.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/8025c878f4ede6b4b.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/9533ba628c8f63154.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/10e15c61915dc0a379.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/1150b92567bdf06aa7.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/123c904958396a3edb.webp"
-        class="header-img"
-      />
+        <img
+          src="https://origin.picgo.net/2026/07/05/444a1fd091f196eff.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/57bb6fabc33c3e50d.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/6acb78ed7a611845e.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/77a6d511dbd030539.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/8025c878f4ede6b4b.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/9533ba628c8f63154.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/10e15c61915dc0a379.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/1150b92567bdf06aa7.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/123c904958396a3edb.webp"
+          class="header-img"
+        />
 
+        <img
+          src="https://origin.picgo.net/2026/07/05/13fef98c5dd2f3d492.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/14ce30854fd381e8c9.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/152aff78f8d542c374.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/160840674a6cb5e335.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/17fc5c80ce2c5e57f7.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/181d88da03666297c6.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/19804f9f1b46ab18d8.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/200efbd0bc8b7aaf96.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/21ab3a75a395d30fb2.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/22bfe87a3a5bcbb997.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/23a3f14a343f544f74.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/244545c7bf7212c901.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/25ca8e207d8de57af7.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/26fec1792c19782b69.webp"
+          class="header-img"
+          style="transform-origin: 1200px 160px"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/27d7ac5cf5494df243.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/28504b4a2151714511.webp"
+          class="header-img"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/291f95c14593675d87.webp"
+          class="header-1"
+          style="transform: translate(-100px, 0px)"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/30fd557c84760929c7.webp"
+          class="header-img"
+          style="transform: translate(-100px, 0px)"
+        />
+        <img
+          src="https://origin.picgo.net/2026/07/05/3107494a7238f2eb89.webp"
+          class="header-img"
+        />
+      </template>
+      <!-- 站点标识：静态/视差两种头图共用，不参与视差变换 -->
       <img
-        src="https://origin.picgo.net/2026/07/05/13fef98c5dd2f3d492.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/14ce30854fd381e8c9.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/152aff78f8d542c374.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/160840674a6cb5e335.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/17fc5c80ce2c5e57f7.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/181d88da03666297c6.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/19804f9f1b46ab18d8.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/200efbd0bc8b7aaf96.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/21ab3a75a395d30fb2.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/22bfe87a3a5bcbb997.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/23a3f14a343f544f74.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/244545c7bf7212c901.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/25ca8e207d8de57af7.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/26fec1792c19782b69.webp"
-        class="header-img"
-        style="transform-origin: 1200px 160px"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/27d7ac5cf5494df243.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/28504b4a2151714511.webp"
-        class="header-img"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/291f95c14593675d87.webp"
-        class="header-1"
-        style="transform: translate(-100px, 0px)"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/30fd557c84760929c7.webp"
-        class="header-img"
-        style="transform: translate(-100px, 0px)"
-      />
-      <img
-        src="https://origin.picgo.net/2026/07/05/3107494a7238f2eb89.webp"
-        class="header-img"
+        class="hero-logo"
+        src="https://origin.picgo.net/2026/12/14/db28ea2ab5bd306a382ff4310ca2bf7c9d2e3db3f2ec1891444d120b.png"
+        alt="bilibili"
+        draggable="false"
       />
     </div>
     <div id="content">
@@ -916,19 +941,21 @@ const onAuthorInfoClick = (userID: number) => {
   height: 100%;
   object-fit: cover;
 }
+/* 视差里的那张 207×136 小卡片，同样按 1920 画布的百分比定位，
+   否则容器高度随屏宽变化后，它会和底图错位 */
 .header-1 {
-  width: 207px;
-  height: 136px;
+  width: 10.78%; /* 207 / 1920 */
+  height: 75.56%; /* 136 / 180 */
   object-fit: cover;
 
   position: absolute;
-  left: 500px;
-  top: 10px;
+  left: 26.04%; /* 500 / 1920 */
+  top: 5.56%; /* 10 / 180 */
 }
 .header-container-mask {
-  width: 100%;
-  height: 180px;
+  /* 用 inset 铺满容器，不再写死 180px，跟着容器高度一起变 */
   position: absolute;
+  inset: 0;
   background: linear-gradient(
     to bottom,
     rgba(0, 0, 0, 0.4) 0%,
@@ -936,10 +963,29 @@ const onAuthorInfoClick = (userID: number) => {
   );
   z-index: 100;
 }
+/* 头图左下角的 bilibili 标识。
+   设计稿尺寸：1920 宽画布下 162 × 78。
+   容器高度改成按素材比例后，这里也用百分比表达（162/1920、78/180），
+   屏宽变窄时 logo 跟着画面一起缩，不会出现"图小了、logo 还是那么大"的比例失衡。
+   object-fit: contain 保证素材比例不是 162:78 时也不变形。 */
+.hero-logo {
+  position: absolute;
+  left: 5.2%;
+  bottom: 12%;
+  width: 8.4375%;
+  height: 43.333%;
+  object-fit: contain;
+  z-index: 101; /* 压在 .header-container-mask(100) 之上，保证不被顶部压暗盖住 */
+  pointer-events: none;
+  user-select: none;
+}
 .header-container {
   position: relative;
   width: 100%;
-  height: 180px;
+  /* 高度不再写死 180px，改成跟着素材比例走：
+     静态头图是 3840×360，视差各层也是同一比例（1920×180 = 10.667:1）。
+     写死高度时，屏宽小于 1920 图片按宽度缩到 140px 高，底部会空出一条白边 */
+  aspect-ratio: 3840 / 360;
   overflow: hidden;
   display: flow-root;
 }
@@ -1050,7 +1096,9 @@ const onAuthorInfoClick = (userID: number) => {
 
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .tag:hover {
