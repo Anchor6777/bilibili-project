@@ -422,7 +422,7 @@ getVideoList(2,15).then((res) => {
         </template>
       </div>
       <div class="comment-container">
-        <div class="comment-count">评论<span>188</span></div>
+        <div class="comment-count">评论<span>{{ commentInfo.length }}</span></div>
         <div class="comment-input-container">
           <img :src="userLoginStore.loginInfo.avatar" />
           <n-input
@@ -671,7 +671,7 @@ getVideoList(2,15).then((res) => {
                   fill="currentColor"
                 ></path>
               </svg>
-              {{ recommend_videos[0].username }}
+              {{ item.username }}
             </div>
             <div class="video-info-box" style="margin-top: 3px">
               <svg
