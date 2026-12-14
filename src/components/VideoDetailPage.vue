@@ -775,13 +775,24 @@ getVideoList(2,15).then((res) => {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-
+  /* line-clamp 必须配合 overflow: hidden 才会真正裁剪，
+     否则超过两行的文本会溢出，盖住下方的作者信息 */
+  overflow: hidden;
+  /* 固定两行高度（16px × 1.1 × 2），标题只有一行时下方信息也不会上下跳动 */
+  height: 2.2em;
   line-height: 1.1;
+  /* 长串英文/链接没有断行机会时，允许在任意字符处折行 */
+  word-break: break-word;
 }
 .recommend-video-svg {
   width: 18px;
   height: 18px;
   vertical-align: middle;
+}
+.recommend-video-right {
+  /* 作为 flex 子项，默认 min-width: auto 会被长标题撑开；
+     允许压缩后标题才能在自身宽度内折行并被截断 */
+  min-width: 0;
 }
 .recommend-video-item {
   display: flex;
